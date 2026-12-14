@@ -18,5 +18,9 @@ create index if not exists business_receipts_msme_created_idx on public.business
 create unique index if not exists business_receipts_invoice_once_idx on public.business_receipts(invoice_id) where invoice_id is not null;
 alter table public.business_receipts enable row level security;
 grant select, insert on public.business_receipts to service_role;
-create policy "Business owners can read receipts" on public.business_receipts for select to authenticated
-  using (msme_id in (select m.id from public.msmes m where m.created_by in (select u.id from public.users u where u.auth_user_id = auth.uid())));
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'business_receipts' and policyname = 'Business owners can read receipts') then
+    create policy "Business owners can read receipts" on public.business_receipts for select to authenticated
+      using (msme_id in (select m.id from public.msmes m where m.created_by in (select u.id from public.users u where u.auth_user_id = auth.uid())));
+  end if;
+end $$;
