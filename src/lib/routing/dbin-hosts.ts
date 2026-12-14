@@ -103,6 +103,8 @@ function isDirectApplicationPath(pathname: string) {
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/") ||
     pathname.startsWith("/api/") ||
+    pathname === "/invoice" ||
+    pathname.startsWith("/invoice/") ||
     pathname.startsWith("/_next/") ||
     pathname === "/auth/callback" ||
     pathname.startsWith("/auth/callback/") ||

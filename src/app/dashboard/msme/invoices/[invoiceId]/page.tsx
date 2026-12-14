@@ -1,5 +1,4 @@
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CalendarDays, Check, Clipboard, Download, Edit3, Info, Landmark, Mail, Plus, Save, Trash2, User, X } from "lucide-react";
 import { getProviderWorkspaceContext } from "@/lib/data/provider-operations";
@@ -11,7 +10,6 @@ import {
   formatNaira,
   generatePublicInvoiceToken,
   invoiceFinancialFieldsLocked,
-  invoiceImmutable,
   invoiceStatusClasses,
   publicInvoiceTokenExpiry,
   recalculateInvoiceTotals,
@@ -19,6 +17,8 @@ import {
 import { filterPayloadByColumns, getTableColumns, logActivityEvent, logInvoiceEvent } from "@/lib/data/commercial-ops";
 import { buildInvoiceBankingReadiness, loadMsmeBankingProfile, verificationStatusLabel } from "@/lib/data/msme-banking";
 import { syncPaidInvoiceToBookkeeping, syncRefundInvoiceToBookkeeping } from "@/lib/data/bookkeeping";
+import { DBIN_CANONICAL_ORIGIN } from "@/lib/routing/dbin-hosts";
+import { CopyPublicLink } from "@/components/msme/copy-public-link";
 export const runtime = "nodejs";
 
 type InvoiceEmailNotice =
@@ -27,6 +27,7 @@ type InvoiceEmailNotice =
   | "missing_invoice_items"
   | "invalid_invoice_total"
   | "email_not_configured"
+  | "public_link_unavailable"
   | "pdf_generation_failed"
   | "email_send_failed";
 
@@ -67,16 +68,6 @@ function redirectWithInvoiceEmailNotice(invoiceId: string, notice: InvoiceEmailN
   redirect(`/dashboard/msme/invoices/${invoiceId}?${key}=${notice}`);
 }
 
-function buildAbsoluteUrl(path: string, requestHeaders: Headers) {
-  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
-  if (configuredOrigin) return `${configuredOrigin}${path}`;
-
-  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
-  const protocol = requestHeaders.get("x-forwarded-proto") ?? "http";
-  if (!host) return path;
-  return `${protocol}://${host}${path}`;
-}
-
 function formatEmailAmount(currency: string | null | undefined, totalAmount: number | string | null | undefined) {
   const amount = Number(totalAmount ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${String(currency ?? "₦")}${amount}`;
@@ -96,7 +87,11 @@ function humanizeInvoiceValue(value: string | null | undefined) {
 }
 
 function buildWhiteLabelFromEmail(businessName: string) {
-  return `${businessName.replace(/[<>"]/g, "").trim() || "Your Business"} <onboarding@resend.dev>`;
+  const sender = process.env.DBIN_INVOICE_FROM_EMAIL?.trim() || process.env.LCDBO_CORRESPONDENCE_FROM_EMAIL?.trim();
+  if (!sender) return null;
+  const safeName = businessName.replace(/[<>"\r\n]/g, "").trim() || "DBIN Business";
+  const address = sender.match(/<([^<>]+)>/)?.[1] ?? sender;
+  return `${safeName} <${address}>`;
 }
 
 async function sendInvoiceEmailAction(formData: FormData) {
@@ -109,7 +104,7 @@ async function sendInvoiceEmailAction(formData: FormData) {
 
   const { data: invoice, error } = await supabase
     .from("invoices")
-    .select("id,invoice_number,customer_name,customer_email,due_date,total_amount,currency,public_token,public_token_revoked_at")
+    .select("id,invoice_number,customer_name,customer_email,due_date,total_amount,currency,public_token,public_token_revoked_at,public_token_expires_at")
     .eq("id", invoiceId)
     .eq("provider_profile_id", workspace.provider.id)
     .maybeSingle();
@@ -133,41 +128,27 @@ async function sendInvoiceEmailAction(formData: FormData) {
   const resendApiKey = process.env.RESEND_API_KEY;
   if (!resendApiKey) redirectWithInvoiceEmailNotice(invoiceId, "email_not_configured");
 
-  const requestHeaders = await headers();
-  const pdfPath = `/api/msme/invoices/${invoice.id}/pdf`;
-  const pdfDownloadLink = buildAbsoluteUrl(pdfPath, requestHeaders);
   const publicPath = publicInvoicePath(invoice);
-  const publicLink = publicPath ? buildAbsoluteUrl(publicPath, requestHeaders) : null;
-  const pdfResponse = await fetch(pdfDownloadLink, {
-    headers: {
-      cookie: requestHeaders.get("cookie") ?? "",
-    },
-    cache: "no-store",
-  });
-
-  if (!pdfResponse.ok || !pdfResponse.headers.get("content-type")?.includes("application/pdf")) {
-    console.error("[invoice-email:pdf-fetch-failed]", { operation: "invoice_email_pdf_fetch", invoiceId, status: pdfResponse.status });
-    redirectWithInvoiceEmailNotice(invoiceId, "pdf_generation_failed");
-  }
-
-  const pdfBytes = Buffer.from(await pdfResponse.arrayBuffer());
+  const publicLink = publicPath && invoice.public_token_expires_at && new Date(invoice.public_token_expires_at).getTime() > Date.now()
+    ? `${DBIN_CANONICAL_ORIGIN}${publicPath}` : null;
+  if (!publicLink) redirectWithInvoiceEmailNotice(invoiceId, "public_link_unavailable");
   const businessName = resolveBusinessInvoiceName(workspace.msme.business_name, workspace.provider.display_name);
   const invoiceNumber = String(invoice.invoice_number ?? invoice.id);
   const subject = `Invoice ${invoiceNumber} from ${businessName}`;
   const body = [
     `Hello ${invoice.customer_name},`,
     "",
-    `Please find attached your invoice ${invoiceNumber} from ${businessName}.`,
+    `Your invoice ${invoiceNumber} from ${businessName} is ready.`,
     "",
     `Amount: ${formatEmailAmount(invoice.currency, invoice.total_amount)}`,
     `Due date: ${formatDate(invoice.due_date)}`,
-    publicLink ? `View invoice: ${publicLink}` : "Public invoice link is currently disabled. Please contact the business for access.",
+    `View invoice: ${publicLink}`,
     "",
     "Thank you,",
     businessName,
   ].join("\n");
-  const filename = `${businessName}-invoice-${invoiceNumber}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "-");
   const fromEmail = buildWhiteLabelFromEmail(businessName);
+  if (!fromEmail) redirectWithInvoiceEmailNotice(invoiceId, "email_not_configured");
 
   const resendResponse = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -180,7 +161,7 @@ async function sendInvoiceEmailAction(formData: FormData) {
       to: [customerEmail],
       subject,
       text: body,
-      attachments: [{ filename, content: pdfBytes.toString("base64") }],
+      html: `<p>Hello ${String(invoice.customer_name).replace(/[&<>"']/g, "")},</p><p>Your invoice <strong>${invoiceNumber.replace(/[&<>"']/g, "")}</strong> from ${businessName.replace(/[&<>"']/g, "")} is ready.</p><p><a href="${publicLink}">View invoice</a></p>`,
     }),
   });
 
@@ -381,8 +362,8 @@ async function invoiceMutationAction(formData: FormData) {
   }
 
   if (action === "regenerate_public_token" || action === "revoke_public_token") {
-    if (invoiceImmutable(invoice.status) && action === "regenerate_public_token") {
-      throw new Error("Public links cannot be regenerated for immutable invoices.");
+    if (["cancelled", "refunded"].includes(invoice.status) && action === "regenerate_public_token") {
+      throw new Error("Public links cannot be regenerated for cancelled or refunded invoices.");
     }
     const invoiceColumns = await getTableColumns(supabase, "invoices");
     const payload = filterPayloadByColumns(
@@ -499,6 +480,8 @@ export default async function MsmeInvoiceDetailPage({
 
   const invoicePdfUrl = `/api/msme/invoices/${invoice.id}/pdf`;
   const invoicePublicPath = publicInvoicePath(invoice);
+  const invoicePublicUrl = invoicePublicPath && (!invoice.public_token_expires_at || new Date(invoice.public_token_expires_at).getTime() > Date.now())
+    ? `${DBIN_CANONICAL_ORIGIN}${invoicePublicPath}` : null;
   const bankingReadiness = buildInvoiceBankingReadiness(await loadMsmeBankingProfile(supabase, workspace.msme.id));
   const phoneDigits = String(invoice.customer_phone ?? "").replace(/\D/g, "");
   const businessName = resolveBusinessInvoiceName(workspace.msme.business_name, workspace.provider.display_name);
@@ -508,7 +491,7 @@ export default async function MsmeInvoiceDetailPage({
       "",
       `Amount: ${formatNaira(invoice.total_amount)}`,
       `Due date: ${formatDate(invoice.due_date)}`,
-      invoicePublicPath ? `View invoice: ${invoicePublicPath}` : "Public access is currently disabled.",
+      invoicePublicUrl ? `View invoice: ${invoicePublicUrl}` : "Public access is currently disabled.",
     ].join("\n")
   );
   const whatsappHref = phoneDigits ? `https://wa.me/${phoneDigits}?text=${whatsappBody}` : null;
@@ -529,7 +512,9 @@ export default async function MsmeInvoiceDetailPage({
               : query.error === "invalid_invoice_total"
                 ? "Invoice total must be greater than zero before sending."
                 : query.error === "email_not_configured"
-                  ? "Email sending is not configured. Set RESEND_API_KEY and try again."
+                  ? "Email sending is not configured. Set a verified invoice sender and try again."
+                  : query.error === "public_link_unavailable"
+                    ? "Generate a new public invoice link before sending by email."
                   : query.error === "pdf_generation_failed"
                     ? "Unable to generate the invoice PDF attachment."
                     : query.error === "email_send_failed"
@@ -893,13 +878,14 @@ export default async function MsmeInvoiceDetailPage({
               <p className="mt-1 text-sm font-medium text-slate-500">Customer links use signed tokens and can be revoked.</p>
             </div>
             <p className="break-all rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
-              {invoicePublicPath ?? "Public access revoked"}
+              {invoicePublicUrl ?? "Public access is revoked or expired. Generate a new link to share this invoice."}
             </p>
+            {invoicePublicUrl && <CopyPublicLink url={invoicePublicUrl} />}
             <p className="text-xs font-medium text-slate-500">Expires: {formatDate(invoice.public_token_expires_at)}</p>
             <form action={invoiceMutationAction}>
               <input type="hidden" name="action" value="regenerate_public_token" />
               <input type="hidden" name="invoice_id" value={invoice.id} />
-              <button disabled={["paid", "refunded", "cancelled"].includes(invoiceStatus)} className="w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-3 text-sm font-bold text-blue-800 hover:bg-blue-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400">Regenerate public link</button>
+              <button disabled={["refunded", "cancelled"].includes(invoiceStatus)} className="w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-3 text-sm font-bold text-blue-800 hover:bg-blue-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400">Regenerate public link</button>
             </form>
             <form action={invoiceMutationAction}>
               <input type="hidden" name="action" value="revoke_public_token" />
