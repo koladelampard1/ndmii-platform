@@ -9,11 +9,12 @@ import { mapRegistrationErrorMessage } from "@/lib/auth/registration";
 import { getRegistrationCampaign } from "@/lib/auth/registration-campaigns";
 import { generateMsmeId, runKycSimulation } from "@/lib/data/ndmii";
 import { ensureWorkflowRecords } from "@/lib/data/msme-workflow";
+import { BUSINESS_SECTORS, BUSINESS_TYPES, NIGERIAN_STATES, STATE_LGAS } from "@/lib/data/registration-options";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type RegistrationPath = "existing_association_member" | "new_association_applicant" | "independent";
 
-type FieldErrors = Partial<Record<"email" | "password" | "business_name" | "owner_name" | "state" | "sector" | "association_id", string>>;
+type FieldErrors = Partial<Record<"email" | "password" | "business_name" | "owner_name" | "state" | "lga" | "sector" | "business_type" | "association_id", string>>;
 
 type AssociationOption = {
   id: string;
@@ -85,6 +86,11 @@ function RegisterPageClient() {
   const [success, setSuccess] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [associations, setAssociations] = useState<AssociationOption[]>([]);
+  const [manualState, setManualState] = useState("");
+  const [manualLga, setManualLga] = useState("");
+  const selectedState = campaign?.state ?? manualState;
+  const availableLgas = STATE_LGAS[selectedState] ?? [];
+  const selectedLga = availableLgas.includes(manualLga) ? manualLga : "";
 
   useEffect(() => {
     let mounted = true;
@@ -119,11 +125,11 @@ function RegisterPageClient() {
       password: String(form.get("password") ?? ""),
       business_name: String(form.get("business_name") ?? "").trim(),
       owner_name: String(form.get("owner_name") ?? "").trim(),
-      state: campaign?.state ?? String(form.get("state") ?? "").trim(),
+      state: campaign?.state ?? selectedState,
       sector: String(form.get("sector") ?? "").trim(),
       business_type: String(form.get("business_type") ?? "").trim(),
       contact_phone: String(form.get("contact_phone") ?? "").trim(),
-      lga: String(form.get("lga") ?? "").trim(),
+      lga: selectedLga,
       address: String(form.get("address") ?? "").trim(),
       nin: String(form.get("nin") ?? "").trim(),
       bvn: String(form.get("bvn") ?? "").trim(),
@@ -143,8 +149,10 @@ function RegisterPageClient() {
     if (values.password.length < 8) nextFieldErrors.password = "Use at least 8 characters.";
     if (!values.business_name) nextFieldErrors.business_name = "Business name is required.";
     if (!values.owner_name) nextFieldErrors.owner_name = "Owner full name is required.";
-    if (!values.state) nextFieldErrors.state = "State is required.";
-    if (!values.sector) nextFieldErrors.sector = "Sector is required.";
+    if (!NIGERIAN_STATES.includes(values.state)) nextFieldErrors.state = "Select a valid state.";
+    if (!STATE_LGAS[values.state]?.includes(values.lga)) nextFieldErrors.lga = "Select an LGA in your state.";
+    if (!BUSINESS_SECTORS.includes(values.sector)) nextFieldErrors.sector = "Select a sector.";
+    if (!BUSINESS_TYPES.includes(values.business_type)) nextFieldErrors.business_type = "Select a business type.";
     if (requiresAssociation && !values.association_id) nextFieldErrors.association_id = "Association selection is required.";
 
     if (Object.keys(nextFieldErrors).length > 0) {
@@ -511,27 +519,42 @@ function RegisterPageClient() {
                   <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="business_type">
                     Business type
                   </label>
-                  <input id="business_type" name="business_type" className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Enter business type" />
+                  <select id="business_type" name="business_type" required defaultValue="" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+                    <option value="" disabled>Select business type</option>
+                    {BUSINESS_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+                  </select>
+                  {fieldErrors.business_type && <p className="mt-1 text-xs text-rose-600">{fieldErrors.business_type}</p>}
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="sector">
                     Sector
                   </label>
-                  <input id="sector" name="sector" required className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Enter sector" />
+                  <select id="sector" name="sector" required defaultValue="" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+                    <option value="" disabled>Select sector</option>
+                    {BUSINESS_SECTORS.map((sector) => <option key={sector} value={sector}>{sector}</option>)}
+                  </select>
                   {fieldErrors.sector && <p className="mt-1 text-xs text-rose-600">{fieldErrors.sector}</p>}
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="state">
                     State
                   </label>
-                  <input id="state" name="state" required readOnly={Boolean(campaign?.state)} defaultValue={campaign?.state ?? ""} className="w-full rounded-lg border border-slate-300 px-3 py-2 read-only:bg-slate-100 read-only:text-slate-700" placeholder="Enter state" />
+                  <select id="state" name="state" required value={selectedState} disabled={Boolean(campaign?.state)} onChange={(event) => { setManualState(event.target.value); setManualLga(""); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:bg-slate-100 disabled:text-slate-700">
+                    <option value="" disabled>Select state</option>
+                    {NIGERIAN_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
+                  </select>
+                  {campaign?.state && <p className="mt-1 text-xs text-slate-500">State is fixed by this registration link.</p>}
                   {fieldErrors.state && <p className="mt-1 text-xs text-rose-600">{fieldErrors.state}</p>}
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="lga">
                     LGA
                   </label>
-                  <input id="lga" name="lga" className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Enter LGA" />
+                  <select id="lga" name="lga" required value={selectedLga} disabled={!selectedState} onChange={(event) => setManualLga(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:bg-slate-100">
+                    <option value="" disabled>{selectedState ? "Select LGA" : "Select a state first"}</option>
+                    {availableLgas.map((lga) => <option key={lga} value={lga}>{lga}</option>)}
+                  </select>
+                  {fieldErrors.lga && <p className="mt-1 text-xs text-rose-600">{fieldErrors.lga}</p>}
                 </div>
                 <div className="md:col-span-2 lg:col-span-1">
                   <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="address">
