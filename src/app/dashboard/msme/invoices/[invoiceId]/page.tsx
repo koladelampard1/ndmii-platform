@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { CalendarDays, Check, Clipboard, Download, Edit3, Info, Landmark, Mail, Plus, Save, Trash2, User, X } from "lucide-react";
+import { CalendarDays, Check, Download, Edit3, Info, Landmark, Mail, Save, Trash2, User, X } from "lucide-react";
 import { getProviderWorkspaceContext } from "@/lib/data/provider-operations";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import {
@@ -502,7 +503,7 @@ export default async function MsmeInvoiceDetailPage({
   const dueDateLabel = formatDate(invoice.due_date);
 
   return (
-    <section className="space-y-6">
+    <section className="mx-auto max-w-7xl space-y-6 pb-12">
       {query.error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           {query.error === "missing_customer_email"
@@ -543,12 +544,13 @@ export default async function MsmeInvoiceDetailPage({
         </p>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-6">
-          <header className="rounded-lg border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
+        <div className="min-w-0 space-y-6">
+          <header className="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-sm font-semibold text-slate-900">{businessName}</p>
+                <Link href="/dashboard/msme/invoices" className="text-sm font-semibold text-emerald-700 hover:underline">← All invoices</Link>
+                <p className="mt-4 text-xs font-bold uppercase tracking-wide text-slate-500">{businessName} · Invoice</p>
                 <div className="mt-1 flex flex-wrap items-center gap-3">
                   <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{invoice.invoice_number}</h2>
                   <span className={`inline-flex w-fit rounded-md border px-2.5 py-1 text-xs font-bold uppercase ${invoiceStatusClasses(invoiceStatus)}`}>
@@ -558,7 +560,7 @@ export default async function MsmeInvoiceDetailPage({
               </div>
             </div>
 
-            <div className="mt-7 grid gap-6 lg:grid-cols-[1.15fr_0.75fr_1fr]">
+            <div className="mt-6 grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-2">
               <div className="flex items-start gap-3">
                 <User className="mt-0.5 h-5 w-5 text-slate-500" />
                 <div>
@@ -569,7 +571,7 @@ export default async function MsmeInvoiceDetailPage({
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex items-start gap-3">
                   <CalendarDays className="mt-0.5 h-5 w-5 text-slate-500" />
                   <div>
@@ -595,13 +597,7 @@ export default async function MsmeInvoiceDetailPage({
                 <h3 className="text-xl font-bold text-slate-950">Invoice items</h3>
                 <p className="mt-1 text-sm font-medium text-slate-500">Review line items, VAT treatment, and totals before sending.</p>
               </div>
-              <button
-                type="button"
-                className="inline-flex w-fit items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-white px-3.5 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-50"
-              >
-                <Plus className="h-4 w-4" />
-                Add item
-              </button>
+              {invoiceStatus === "draft" && <a href="#add-invoice-item" className="inline-flex w-fit items-center rounded-lg border border-emerald-300 px-3.5 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-50">+ Add item</a>}
             </div>
 
             <div className="hidden overflow-x-auto lg:block">
@@ -745,7 +741,7 @@ export default async function MsmeInvoiceDetailPage({
                 </article>
               ))}
 
-              <form action={invoiceMutationAction} className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4">
+              <form id="add-invoice-item" action={invoiceMutationAction} className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4">
                 <input type="hidden" name="action" value="add_item" />
                 <input type="hidden" name="invoice_id" value={invoice.id} />
                 <input required name="item_name" placeholder="Item name" className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
@@ -769,42 +765,7 @@ export default async function MsmeInvoiceDetailPage({
             </div>
           </article>
 
-          <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <h3 className="text-xl font-bold text-slate-950">Invoice timeline</h3>
-            <div className="mt-5 space-y-0">
-              {[
-                { icon: Clipboard, title: "Invoice created", body: "Invoice has been created as a draft.", time: invoiceDateLabel },
-                { icon: Edit3, title: "Draft saved", body: "Invoice details updated.", time: query.notice ? "Just now" : invoiceDateLabel },
-                { icon: Clipboard, title: "Lifecycle status", body: invoiceStatus === "draft" ? "Draft invoices can still be edited." : "Financial fields are locked after issuance.", time: invoiceStatus === "draft" ? "—" : invoiceStatusLabel },
-              ].map((event, index, events) => {
-                const Icon = event.icon;
-                return (
-                  <div key={event.title} className="grid grid-cols-[36px_minmax(0,1fr)_auto] gap-4">
-                    <div className="flex flex-col items-center">
-                      <span
-                        className={`inline-flex h-9 w-9 items-center justify-center rounded-full ${
-                          index === 0 ? "bg-emerald-100 text-emerald-700" : index === 1 ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      {index < events.length - 1 ? <span className="h-9 w-px bg-slate-200" /> : null}
-                    </div>
-                    <div className="pb-7">
-                      <p className="text-sm font-bold text-slate-900">{event.title}</p>
-                      <p className="mt-1 text-sm font-medium text-slate-600">{event.body}</p>
-                    </div>
-                    <p className="hidden whitespace-nowrap text-sm font-medium text-slate-500 sm:block">{event.time}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
 
-          <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-800">
-            <Check className="mr-2 inline h-4 w-4" />
-            Tip: Issue your invoice when you are ready to notify the customer. You can still edit while in draft mode.
-          </div>
         </div>
 
         <aside className="space-y-4">
@@ -839,24 +800,53 @@ export default async function MsmeInvoiceDetailPage({
             </div>
           </section>
 
-          <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <div>
-              <h3 className="text-xl font-bold text-slate-950">Status actions</h3>
-              <p className="mt-1 text-sm font-medium text-slate-500">Update lifecycle and payment state.</p>
-            </div>
-            <a
-              href={invoicePdfUrl}
-              download
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-3 text-center text-sm font-bold text-blue-800 hover:bg-blue-100"
-            >
-              <Download className="h-4 w-4" />
-              Download PDF
-            </a>
-            <form action={invoiceMutationAction}>
+          <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+            <div className="space-y-2 p-5">
+              <div>
+                <h3 className="text-xl font-bold text-slate-950">Send invoice</h3>
+                <p className="mt-1 text-sm font-medium text-slate-500">Share signed invoice access with your customer.</p>
+              </div>
+              {invoiceStatus === "draft" && <div className="rounded-lg bg-emerald-50 p-3"><p className="mb-3 text-sm text-emerald-900">Ready to send? Issue the draft first.</p>            <form action={invoiceMutationAction}>
               <input type="hidden" name="action" value="issue_invoice" />
               <input type="hidden" name="invoice_id" value={invoice.id} />
-              <button type="submit" disabled={invoiceStatus !== "draft"} className="w-full rounded-lg bg-emerald-700 px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300">Issue invoice</button>
+              <button type="submit" className="w-full rounded-lg bg-emerald-700 px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300">Issue invoice</button>
             </form>
+</div>}
+              <a href={invoicePdfUrl} download className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-slate-800 hover:bg-slate-50"><Download className="h-4 w-4" /> Download PDF</a>
+              {invoicePublicUrl && <CopyPublicLink url={invoicePublicUrl} />}
+              <form action={sendInvoiceEmailAction}>
+                <input type="hidden" name="invoice_id" value={invoice.id} />
+                <button
+                  type="submit"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-3 text-center text-sm font-bold text-white hover:bg-emerald-800"
+                >
+                  <Mail className="h-4 w-4" />
+                  Send via email
+                </button>
+              </form>
+              <a
+                href={whatsappHref ?? "#"}
+                target={whatsappHref ? "_blank" : undefined}
+                rel={whatsappHref ? "noreferrer" : undefined}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-3 text-center text-sm font-bold ${
+                  whatsappHref ? "border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50" : "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                }`}
+                aria-disabled={!whatsappHref}
+              >
+                <Check className="h-4 w-4" />
+                Send via WhatsApp
+              </a>
+            </div>
+            <div className="flex gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+              <p className="text-sm font-medium text-slate-600">Once issued, your customer will be able to view and pay this invoice.</p>
+            </div>
+          </section>
+          <details className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <summary className="cursor-pointer text-base font-bold text-slate-950">Manage invoice status</summary>
+            <div className="mt-5 space-y-3">
+              <h3 className="sr-only">Status actions</h3>
+              <p className="mt-1 text-sm font-medium text-slate-500">Update lifecycle and payment state.</p>
             <form action={invoiceMutationAction} className="space-y-2">
               <input type="hidden" name="action" value="mark_paid" />
               <input type="hidden" name="invoice_id" value={invoice.id} />
@@ -870,11 +860,14 @@ export default async function MsmeInvoiceDetailPage({
               <input type="hidden" name="invoice_id" value={invoice.id} />
               <button disabled={["paid", "refunded", "cancelled"].includes(invoiceStatus)} className="w-full rounded-lg border border-red-300 bg-white px-3 py-3 text-sm font-bold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400">Cancel invoice</button>
             </form>
-          </section>
+            </div>
+          </details>
 
-          <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <details className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <summary className="cursor-pointer text-base font-bold text-slate-950">Public link settings</summary>
+            <div className="mt-5 space-y-3">
             <div>
-              <h3 className="text-xl font-bold text-slate-950">Public access</h3>
+              <h3 className="sr-only">Public access</h3>
               <p className="mt-1 text-sm font-medium text-slate-500">Customer links use signed tokens and can be revoked.</p>
             </div>
             <p className="break-all rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
@@ -892,13 +885,13 @@ export default async function MsmeInvoiceDetailPage({
               <input type="hidden" name="invoice_id" value={invoice.id} />
               <button disabled={Boolean(invoice.public_token_revoked_at)} className="w-full rounded-lg border border-red-200 bg-white px-3 py-3 text-sm font-bold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400">Revoke public link</button>
             </form>
-          </section>
+            </div>
+          </details>
 
-          <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="flex items-center gap-2 text-xl font-bold text-slate-950">
-              <Landmark className="h-5 w-5 text-emerald-700" />
-              Payment profile
-            </h3>
+          <details className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <summary className="flex cursor-pointer items-center gap-2 text-base font-bold text-slate-950"><Landmark className="h-5 w-5 text-emerald-700" /> Payment profile</summary>
+            <div className="mt-4">
+
             <div className="mt-4 space-y-3 text-sm">
               <p className="flex justify-between gap-4">
                 <span className="font-medium text-slate-500">Bank</span>
@@ -932,42 +925,9 @@ export default async function MsmeInvoiceDetailPage({
             <p className="mt-4 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-900">
               Invoice workflows consume only safe banking summary fields. Full account numbers are not exposed here.
             </p>
-          </section>
+            </div>
+          </details>
 
-          <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div className="space-y-2 p-5">
-              <div>
-                <h3 className="text-xl font-bold text-slate-950">Send invoice</h3>
-                <p className="mt-1 text-sm font-medium text-slate-500">Share signed invoice access with your customer.</p>
-              </div>
-              <form action={sendInvoiceEmailAction}>
-                <input type="hidden" name="invoice_id" value={invoice.id} />
-                <button
-                  type="submit"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-3 text-center text-sm font-bold text-white hover:bg-emerald-800"
-                >
-                  <Mail className="h-4 w-4" />
-                  Send via email
-                </button>
-              </form>
-              <a
-                href={whatsappHref ?? "#"}
-                target={whatsappHref ? "_blank" : undefined}
-                rel={whatsappHref ? "noreferrer" : undefined}
-                className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-3 text-center text-sm font-bold ${
-                  whatsappHref ? "border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50" : "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
-                }`}
-                aria-disabled={!whatsappHref}
-              >
-                <Check className="h-4 w-4" />
-                Send via WhatsApp
-              </a>
-            </div>
-            <div className="flex gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-              <p className="text-sm font-medium text-slate-600">Once issued, your customer will be able to view and pay this invoice.</p>
-            </div>
-          </section>
         </aside>
       </div>
     </section>

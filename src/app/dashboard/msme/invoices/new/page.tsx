@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getProviderWorkspaceContext } from "@/lib/data/provider-operations";
@@ -162,43 +163,43 @@ export default async function NewMsmeInvoicePage({ searchParams }: { searchParam
 }
 
 
+  const inputClass = "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100";
+  const labelClass = "block text-sm font-semibold text-slate-700";
+
   return (
-    <section className="space-y-4">
-      <header className="rounded-xl border bg-white p-4">
-        <h2 className="text-xl font-semibold">Create invoice</h2>
-        <p className="text-sm text-slate-600">Manual billing or quote-to-invoice conversion with VAT-ready totals.</p>
+    <section className="mx-auto max-w-5xl space-y-6 pb-12">
+      <header className="rounded-2xl border border-slate-200 bg-white px-6 py-7 shadow-sm sm:px-8">
+        <Link href="/dashboard/msme/invoices" className="text-sm font-semibold text-emerald-700 hover:underline">← All invoices</Link>
+        <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-950">Create an invoice</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Add a customer and the first item. You can review totals and add more items before issuing the invoice.</p>
       </header>
-      {params.error === "quote_not_accepted" && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Only accepted quotes can be converted into invoices.</p>
-      )}
-      {params.error === "invalid_invoice_total" && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Quote conversion requires a positive invoice total.</p>
-      )}
-      <form action={createInvoiceAction} className="grid gap-4 rounded-xl border bg-white p-4 md:grid-cols-2">
-        <label className="text-sm">Source quote
-          <select name="quote_id" className="mt-1 w-full rounded border px-2 py-2 text-sm">
-            <option value="">Manual invoice</option>
-            {(quotes ?? []).map((quote) => (
-              <option key={quote.id} value={quote.id}>{quote.requester_name} · {quote.request_summary} ({quote.status})</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">Due date<input required name="due_date" type="date" className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-        <label className="text-sm">Customer name<input required name="customer_name" className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-        <label className="text-sm">Customer email<input name="customer_email" type="email" className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-        <label className="text-sm">Customer phone<input name="customer_phone" className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-        <label className="text-sm">VAT rate (%)<input name="vat_rate" defaultValue={7.5} type="number" min={0} step={0.1} className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-
-        <div className="md:col-span-2"><h3 className="mb-2 text-sm font-semibold uppercase text-slate-500">Initial line item</h3></div>
-        <label className="text-sm">Item name<input required name="item_name" className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-        <label className="text-sm">Description<input name="description" className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-        <label className="text-sm">Quantity<input name="quantity" type="number" min={0.01} step={0.01} defaultValue={1} className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-        <label className="text-sm">Unit price (₦)<input name="unit_price" type="number" min={0} step={0.01} defaultValue={0} className="mt-1 w-full rounded border px-2 py-2 text-sm" /></label>
-        <label className="inline-flex items-center gap-2 text-sm md:col-span-2"><input name="vat_applicable" type="checkbox" defaultChecked /> VAT applies to this line item</label>
-
-        <div className="md:col-span-2">
-          <button className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-medium text-white">Create invoice</button>
-        </div>
+      {params.error === "quote_not_accepted" && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Only accepted quotes can be converted into invoices.</p>}
+      {params.error === "invalid_invoice_total" && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Quote conversion requires a positive invoice total.</p>}
+      <form action={createInvoiceAction} className="space-y-5">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-6"><span className="text-xs font-bold uppercase tracking-widest text-emerald-700">01 · Bill to</span><h2 className="mt-1 text-xl font-bold text-slate-950">Customer details</h2></div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <label className={labelClass}>Customer name <span className="text-rose-600">*</span><input required name="customer_name" autoComplete="name" className={inputClass} placeholder="Customer or business name" /></label>
+            <label className={labelClass}>Due date <span className="text-rose-600">*</span><input required name="due_date" type="date" className={inputClass} /></label>
+            <label className={labelClass}>Customer email<input name="customer_email" type="email" autoComplete="email" className={inputClass} placeholder="name@example.com" /></label>
+            <label className={labelClass}>Customer phone<input name="customer_phone" type="tel" autoComplete="tel" className={inputClass} placeholder="Optional" /></label>
+          </div>
+        </section>
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-6"><span className="text-xs font-bold uppercase tracking-widest text-emerald-700">02 · Charge</span><h2 className="mt-1 text-xl font-bold text-slate-950">First line item</h2><p className="mt-1 text-sm text-slate-600">Additional items can be added on the invoice page.</p></div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <label className={labelClass}>Item name <span className="text-rose-600">*</span><input required name="item_name" className={inputClass} placeholder="Product or service" /></label>
+            <label className={labelClass}>Description<input name="description" className={inputClass} placeholder="Optional details" /></label>
+            <label className={labelClass}>Quantity<input name="quantity" type="number" min={0.01} step={0.01} defaultValue={1} className={inputClass} /></label>
+            <label className={labelClass}>Unit price (₦)<input name="unit_price" type="number" min={0} step={0.01} defaultValue={0} className={inputClass} /></label>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-5 border-t border-slate-100 pt-5">
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input name="vat_applicable" type="checkbox" defaultChecked className="h-4 w-4 accent-emerald-700" /> Apply VAT to this item</label>
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">VAT rate (%)<input name="vat_rate" defaultValue={7.5} type="number" min={0} step={0.1} className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm" /></label>
+          </div>
+        </section>
+        {(quotes ?? []).length > 0 && <details className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Creating from an accepted quote? <span className="font-normal text-slate-500">Optional</span></summary><label className={`mt-5 ${labelClass}`}>Source quote<select name="quote_id" className={inputClass}><option value="">Manual invoice</option>{(quotes ?? []).map((quote) => <option key={quote.id} value={quote.id}>{quote.requester_name} · {quote.request_summary}</option>)}</select></label></details>}
+        <div className="flex flex-wrap items-center justify-end gap-4"><Link href="/dashboard/msme/invoices" className="rounded-xl px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</Link><button className="rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800">Create draft invoice</button></div>
       </form>
     </section>
   );
