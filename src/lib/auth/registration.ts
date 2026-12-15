@@ -29,7 +29,7 @@ export function mapRegistrationErrorMessage(rawMessage: string) {
     || message.includes("duplicate key")
     || message.includes("already linked")
   ) {
-    return "This email is already registered. Sign in or use a different email address.";
+    return "This email address is already registered. Please sign in or reset your password.";
   }
 
   if (message.includes("password") && (message.includes("weak") || message.includes("6 characters") || message.includes("8 characters"))) {

@@ -52,6 +52,22 @@ type ExistingUserByEmail = {
   role: string | null;
 };
 
+type EmailStatusResponse = {
+  registered?: boolean;
+};
+
+async function isEmailRegistered(email: string) {
+  const response = await fetch("/api/auth/register/email-status", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  }).catch(() => null);
+
+  if (!response?.ok) return false;
+  const result = await response.json() as EmailStatusResponse;
+  return Boolean(result.registered);
+}
+
 function getExistingUserRole(user: ExistingUserByEmail | null | unknown): string | null {
   if (!user || typeof user !== "object") return null;
   const role = (user as ExistingUserByEmail).role;
@@ -84,6 +100,7 @@ function RegisterPageClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [showAccountRecovery, setShowAccountRecovery] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [associations, setAssociations] = useState<AssociationOption[]>([]);
   const [manualState, setManualState] = useState("");
@@ -117,6 +134,7 @@ function RegisterPageClient() {
     setLoading(true);
     setError(null);
     setSuccess(null);
+    setShowAccountRecovery(false);
     setFieldErrors({});
 
     const form = new FormData(event.currentTarget);
@@ -183,6 +201,14 @@ function RegisterPageClient() {
       return;
     }
 
+    if (await isEmailRegistered(values.email)) {
+      setLoading(false);
+      setShowAccountRecovery(true);
+      setFieldErrors({ email: "This email address is already registered." });
+      setError("This email address is already registered. Please sign in or reset your password.");
+      return;
+    }
+
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email: values.email,
       password: values.password,
@@ -201,8 +227,23 @@ function RegisterPageClient() {
     });
 
     if (signUpError) {
+      const registeredEmail = await isEmailRegistered(values.email);
       setLoading(false);
+      if (registeredEmail) {
+        setShowAccountRecovery(true);
+        setFieldErrors({ email: "This email address is already registered." });
+        setError("This email address is already registered. Please sign in or reset your password.");
+        return;
+      }
       setError(mapRegistrationErrorMessage(signUpError.message || "Unable to create account."));
+      return;
+    }
+
+    if (signUpData.user?.identities?.length === 0) {
+      setLoading(false);
+      setShowAccountRecovery(true);
+      setFieldErrors({ email: "This email address is already registered." });
+      setError("This email address is already registered. Please sign in or reset your password.");
       return;
     }
 
@@ -643,7 +684,21 @@ function RegisterPageClient() {
             </div>
 
             {success && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
-            {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+            {error && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                <p>{error}</p>
+                {showAccountRecovery && (
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    <Link href="/login" className="font-semibold text-emerald-800 underline underline-offset-2">
+                      Sign in
+                    </Link>
+                    <Link href="/reset-password" className="font-semibold text-emerald-800 underline underline-offset-2">
+                      Reset password
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
 
             <Button className="w-full bg-emerald-700 hover:bg-emerald-800" disabled={loading}>
               {loading ? "Securing your MSME onboarding record..." : "Create DBIN Profile"}
