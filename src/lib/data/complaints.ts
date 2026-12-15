@@ -155,10 +155,13 @@ export function buildMsmeComplaintOwnershipValues(workspace: MsmeComplaintWorksp
 export function buildMsmeComplaintOrFilter(workspace: MsmeComplaintWorkspace) {
   const { msmeIds, providerIds } = buildMsmeComplaintOwnershipValues(workspace);
   const clauses = [
-    ...msmeIds.flatMap((id) => [`msme_id.eq.${id}`, `provider_msme_id.eq.${id}`]),
+    // complaints.msme_id is UUID while provider_msme_id is text. Keep the
+    // public DBIN business reference out of the UUID predicate.
+    `msme_id.eq.${workspace.msme.id}`,
+    ...msmeIds.map((id) => `provider_msme_id.eq.${id}`),
     ...providerIds.flatMap((id) => [`provider_profile_id.eq.${id}`, `provider_id.eq.${id}`]),
   ];
-  return clauses.join(",");
+  return Array.from(new Set(clauses)).join(",");
 }
 
 export function canMsmeAccessComplaint(complaint: ComplaintAccessRecord | null | undefined, workspace: MsmeComplaintWorkspace) {
