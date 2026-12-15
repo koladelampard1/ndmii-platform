@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveOrCreateUserProfile } from "@/lib/auth/profile";
 import { getRegistrationMode, mapRegistrationErrorMessage } from "@/lib/auth/registration";
+import { isRegisteredEmail } from "@/lib/auth/registration-email-status";
 import { getRegistrationCampaign } from "@/lib/auth/registration-campaigns";
 import { getTableColumns } from "@/lib/data/commercial-ops";
 import { generateMsmeId, runKycSimulation } from "@/lib/data/ndmii";
@@ -90,6 +91,16 @@ export async function POST(request: Request) {
 
     const supabase = await createServiceRoleSupabaseClient();
 
+    if (await isRegisteredEmail(supabase, email)) {
+      return NextResponse.json(
+        {
+          code: "EMAIL_ALREADY_REGISTERED",
+          error: "This email address is already registered. Please sign in or reset your password.",
+        },
+        { status: 409 },
+      );
+    }
+
     let associationId = requestedAssociationId;
     const resolvedAssociationSlug = campaign?.associationSlug ?? associationSlug;
     if (requiresAssociation && resolvedAssociationSlug) {
@@ -128,6 +139,15 @@ export async function POST(request: Request) {
     });
 
     if (authError || !authUserData.user?.id) {
+      if (await isRegisteredEmail(supabase, email)) {
+        return NextResponse.json(
+          {
+            code: "EMAIL_ALREADY_REGISTERED",
+            error: "This email address is already registered. Please sign in or reset your password.",
+          },
+          { status: 409 },
+        );
+      }
       return NextResponse.json({ error: mapRegistrationErrorMessage(authError?.message ?? "Unable to create auth user.") }, { status: 400 });
     }
 
