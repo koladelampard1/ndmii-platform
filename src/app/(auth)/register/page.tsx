@@ -191,6 +191,10 @@ function RegisterPageClient() {
 
       if (!response.ok || !result?.ok) {
         setLoading(false);
+        if (result?.code === "EMAIL_ALREADY_REGISTERED") {
+          setShowAccountRecovery(true);
+          setFieldErrors({ email: "This email address is already registered." });
+        }
         setError(result?.error || "Unable to create demo registration.");
         return;
       }
