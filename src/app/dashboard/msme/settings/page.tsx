@@ -11,6 +11,7 @@ import { SettingsSubmitButton } from "@/app/dashboard/msme/settings/settings-sub
 import { getBusinessIdentityCredentialPassportPhotoUrl } from "@/lib/data/business-identity-credential";
 import { trackProfileCompletionAnalytics } from "@/lib/data/msme-profile-completion";
 import { calculateProfileCompletion } from "@/lib/profile-completion";
+import { BUSINESS_SECTORS, BUSINESS_TYPES } from "@/lib/data/registration-options";
 import {
   BANKING_FIELD_ERROR_MESSAGES,
   bankingProfileConfigured,
@@ -82,6 +83,7 @@ type SettingsErrorCode =
   | "banking_service_role_missing"
   | "banking_schema_missing"
   | "banking_msme_link_invalid"
+  | "business_classification_invalid"
   | "unknown_save_error";
 
 const SETTINGS_ERROR_MESSAGES: Record<SettingsErrorCode, string> = {
@@ -93,6 +95,7 @@ const SETTINGS_ERROR_MESSAGES: Record<SettingsErrorCode, string> = {
   banking_service_role_missing: "Banking profile saves are unavailable because the secure database service role is not configured.",
   banking_schema_missing: "Banking profile saves are unavailable because the banking database schema is not ready.",
   banking_msme_link_invalid: "Banking profile saves are unavailable because your MSME record link could not be verified.",
+  business_classification_invalid: "Select a valid business category and sub-category from the available options.",
   unknown_save_error: "Something went wrong while saving. Please retry.",
 };
 
@@ -132,6 +135,16 @@ function SectionStatusBadge({
 
 function hasText(value: string | null | undefined) {
   return Boolean(value && value.trim().length > 0);
+}
+
+function optionsWithCurrentValue(options: string[], currentValue: string | null | undefined) {
+  const current = String(currentValue ?? "").trim();
+  return current && !options.includes(current) ? [current, ...options] : options;
+}
+
+function isAllowedBusinessOption(value: string, options: string[], currentValue: string | null | undefined) {
+  const current = String(currentValue ?? "").trim();
+  return !value || options.includes(value) || value === current;
 }
 
 function humanizeSettingValue(value: string | null | undefined) {
@@ -408,15 +421,25 @@ async function settingsAction(formData: FormData) {
     redirect("/dashboard/msme/settings?error=provider_save_failed");
   }
 
+  const submittedBusinessCategory = String(formData.get("business_category") ?? existingMsme.sector ?? "").trim();
+  const submittedBusinessSubCategory = String(formData.get("business_sub_category") ?? existingMsme.business_type ?? "").trim();
+
+  if (
+    !isAllowedBusinessOption(submittedBusinessCategory, BUSINESS_SECTORS, existingMsme.sector)
+    || !isAllowedBusinessOption(submittedBusinessSubCategory, BUSINESS_TYPES, existingMsme.business_type)
+  ) {
+    redirect("/dashboard/msme/settings?error=business_classification_invalid#business-information");
+  }
+
   const msmePayload = {
     // Canonical: msmes.business_name (mirrored into provider_profiles.display_name above when available)
     business_name: String(formData.get("business_name") ?? existingMsme.business_name).trim() || existingMsme.business_name,
     // Canonical: msmes.owner_name
     owner_name: String(formData.get("owner_name") ?? existingMsme.owner_name).trim() || existingMsme.owner_name,
     // Canonical: msmes.sector
-    sector: String(formData.get("business_category") ?? existingMsme.sector).trim() || existingMsme.sector,
+    sector: submittedBusinessCategory || existingMsme.sector,
     // Canonical: msmes.business_type
-    business_type: String(formData.get("business_sub_category") ?? existingMsme.business_type ?? "").trim() || null,
+    business_type: submittedBusinessSubCategory || null,
     // Canonical: msmes.contact_email (mirrored into provider_profiles.contact_email above when available)
     contact_email: String(formData.get("contact_email") ?? existingMsme.contact_email ?? "").trim() || null,
     // Canonical: msmes.contact_phone (mirrored into provider_profiles.contact_phone above when available)
@@ -582,6 +605,10 @@ export default async function MsmeSettingsPage({ searchParams }: { searchParams:
   const errorCode: SettingsErrorCode = (params.error as SettingsErrorCode) || "unknown_save_error";
   const errorMessage = SETTINGS_ERROR_MESSAGES[errorCode] ?? SETTINGS_ERROR_MESSAGES.unknown_save_error;
   const bankingFieldErrors = parseBankingErrorKeys(params.banking_errors);
+  const selectedBusinessCategory = msmeSettings.sector ?? workspace.msme.sector ?? "";
+  const selectedBusinessSubCategory = msmeSettings.business_type ?? "";
+  const businessCategoryOptions = optionsWithCurrentValue(BUSINESS_SECTORS, selectedBusinessCategory);
+  const businessSubCategoryOptions = optionsWithCurrentValue(BUSINESS_TYPES, selectedBusinessSubCategory);
 
   return (
     <section className="space-y-5 pb-6">
@@ -659,19 +686,29 @@ export default async function MsmeSettingsPage({ searchParams }: { searchParams:
                 </label>
                 <label className="space-y-1">
                   <span className="text-xs font-medium text-slate-600">Business Category</span>
-                  <input
+                  <select
                     name="business_category"
-                    defaultValue={msmeSettings.sector ?? workspace.msme.sector ?? ""}
-                    className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none ring-emerald-200 transition focus:ring"
-                  />
+                    defaultValue={selectedBusinessCategory}
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none ring-emerald-200 transition focus:ring"
+                  >
+                    <option value="">Select business category</option>
+                    {businessCategoryOptions.map((category) => (
+                      <option key={category} value={category}>{category}</option>
+                    ))}
+                  </select>
                 </label>
                 <label className="space-y-1">
                   <span className="text-xs font-medium text-slate-600">Business Sub-category</span>
-                  <input
+                  <select
                     name="business_sub_category"
-                    defaultValue={msmeSettings.business_type ?? ""}
-                    className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none ring-emerald-200 transition focus:ring"
-                  />
+                    defaultValue={selectedBusinessSubCategory}
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none ring-emerald-200 transition focus:ring"
+                  >
+                    <option value="">Select business sub-category</option>
+                    {businessSubCategoryOptions.map((subCategory) => (
+                      <option key={subCategory} value={subCategory}>{subCategory}</option>
+                    ))}
+                  </select>
                 </label>
                 <label className="space-y-1">
                   <span className="text-xs font-medium text-slate-600">CAC Registration Number</span>
