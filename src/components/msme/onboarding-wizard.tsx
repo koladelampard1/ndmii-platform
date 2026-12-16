@@ -3,6 +3,7 @@
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MAX_PASSPORT_FILE_BYTES, validatePassportPhotoFile } from "@/lib/msme/passport-upload";
+import { BUSINESS_SECTORS, BUSINESS_TYPES, NIGERIAN_STATES, STATE_LGAS } from "@/lib/data/registration-options";
 
 const steps = [
   "Business Information",
@@ -27,6 +28,8 @@ export function OnboardingWizard({ associations, onSave, initialPassportPhotoUrl
   const [passportPhotoPath, setPassportPhotoPath] = useState("");
   const [passportError, setPassportError] = useState("");
   const [isUploadingPassport, setIsUploadingPassport] = useState(false);
+  const [selectedState, setSelectedState] = useState("");
+  const availableLgas = selectedState ? STATE_LGAS[selectedState] ?? [] : [];
   const progress = useMemo(() => Math.round(((step + 1) / steps.length) * 100), [step]);
 
   useEffect(() => {
@@ -117,7 +120,10 @@ export function OnboardingWizard({ associations, onSave, initialPassportPhotoUrl
         {step === 0 && (
           <>
             <input name="business_name" required className="rounded border px-3 py-2" placeholder="Business Name" />
-            <input name="business_type" className="rounded border px-3 py-2" placeholder="Business Type" />
+            <select name="business_type" required defaultValue="" className="rounded border bg-white px-3 py-2">
+              <option value="" disabled>Select Business Type</option>
+              {BUSINESS_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+            </select>
             <input name="rc_number" className="rounded border px-3 py-2" placeholder="Registration Number" />
             <input name="year_started" className="rounded border px-3 py-2" placeholder="Year Started" />
           </>
@@ -148,9 +154,24 @@ export function OnboardingWizard({ associations, onSave, initialPassportPhotoUrl
         )}
         {step === 2 && (
           <>
-            <input name="state" required className="rounded border px-3 py-2" placeholder="State" />
-            <input name="lga" className="rounded border px-3 py-2" placeholder="LGA" />
-            <input name="sector" required className="rounded border px-3 py-2" placeholder="Sector" />
+            <select
+              name="state"
+              required
+              value={selectedState}
+              onChange={(event) => setSelectedState(event.target.value)}
+              className="rounded border bg-white px-3 py-2"
+            >
+              <option value="" disabled>Select State</option>
+              {NIGERIAN_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
+            </select>
+            <select name="lga" required defaultValue="" disabled={!selectedState} className="rounded border bg-white px-3 py-2 disabled:bg-slate-100">
+              <option value="" disabled>{selectedState ? "Select LGA" : "Select a state first"}</option>
+              {availableLgas.map((lga) => <option key={lga} value={lga}>{lga}</option>)}
+            </select>
+            <select name="sector" required defaultValue="" className="rounded border bg-white px-3 py-2">
+              <option value="" disabled>Select Sector</option>
+              {BUSINESS_SECTORS.map((sector) => <option key={sector} value={sector}>{sector}</option>)}
+            </select>
             <input name="address" className="rounded border px-3 py-2" placeholder="Registered Address" />
           </>
         )}
