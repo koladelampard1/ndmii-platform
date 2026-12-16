@@ -349,6 +349,16 @@ async function settingsAction(formData: FormData) {
   const existingBankingProfile = await loadMsmeBankingProfile(supabase, existingMsme.id);
   const hasBankingInput = hasBankingSetupInput(formData);
 
+  const submittedBusinessCategory = String(formData.get("business_category") ?? existingMsme.sector ?? "").trim();
+  const submittedBusinessSubCategory = String(formData.get("business_sub_category") ?? existingMsme.business_type ?? "").trim();
+
+  if (
+    !isAllowedBusinessOption(submittedBusinessCategory, BUSINESS_SECTORS, existingMsme.sector)
+    || !isAllowedBusinessOption(submittedBusinessSubCategory, BUSINESS_TYPES, existingMsme.business_type)
+  ) {
+    redirect("/dashboard/msme/settings?error=business_classification_invalid#business-information");
+  }
+
   // Source of truth for editable fields:
   // - Canonical business/contact data lives in `msmes` and is always written there.
   // - `provider_profiles` is only updated for display-facing mirror fields (display_name/contact/description)
@@ -419,16 +429,6 @@ async function settingsAction(formData: FormData) {
       },
     });
     redirect("/dashboard/msme/settings?error=provider_save_failed");
-  }
-
-  const submittedBusinessCategory = String(formData.get("business_category") ?? existingMsme.sector ?? "").trim();
-  const submittedBusinessSubCategory = String(formData.get("business_sub_category") ?? existingMsme.business_type ?? "").trim();
-
-  if (
-    !isAllowedBusinessOption(submittedBusinessCategory, BUSINESS_SECTORS, existingMsme.sector)
-    || !isAllowedBusinessOption(submittedBusinessSubCategory, BUSINESS_TYPES, existingMsme.business_type)
-  ) {
-    redirect("/dashboard/msme/settings?error=business_classification_invalid#business-information");
   }
 
   const msmePayload = {
