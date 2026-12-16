@@ -8,6 +8,7 @@ import { generateMsmeId, runKycSimulation } from "@/lib/data/ndmii";
 import { ensureWorkflowRecords } from "@/lib/data/msme-workflow";
 import { createLcdboEnrolment } from "@/lib/data/lcdbo-enrolment";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
+import { BUSINESS_SECTORS, BUSINESS_TYPES, NIGERIAN_STATES, STATE_LGAS } from "@/lib/data/registration-options";
 
 type RegistrationRequest = {
   email: string;
@@ -72,7 +73,9 @@ export async function POST(request: Request) {
     const businessName = normalizeString(body.business_name);
     const ownerName = normalizeString(body.owner_name);
     const state = normalizeString(body.state);
+    const lga = normalizeString(body.lga);
     const sector = normalizeString(body.sector);
+    const businessType = normalizeString(body.business_type);
     const registrationPath = normalizeRegistrationPath(body.registration_path);
     const requestedAssociationId = normalizeString(body.association_id);
     const associationSlug = normalizeString(body.association_slug).toLowerCase();
@@ -81,8 +84,17 @@ export async function POST(request: Request) {
     const campaign = getRegistrationCampaign(source);
     const requiresAssociation = registrationPath === "existing_association_member" || registrationPath === "new_association_applicant";
 
-    if (!email || !password || !businessName || !ownerName || !state || !sector) {
+    if (!email || !password || !businessName || !ownerName || !state || !lga || !sector || !businessType) {
       return NextResponse.json({ error: "Please complete all required fields." }, { status: 400 });
+    }
+
+    if (
+      !NIGERIAN_STATES.includes(state)
+      || !(STATE_LGAS[state] ?? []).includes(lga)
+      || !BUSINESS_SECTORS.includes(sector)
+      || !BUSINESS_TYPES.includes(businessType)
+    ) {
+      return NextResponse.json({ error: "Select valid options from the available dropdowns." }, { status: 400 });
     }
 
     if (password.length < 8) {
@@ -209,9 +221,9 @@ export async function POST(request: Request) {
       sector,
       contact_email: email,
       contact_phone: normalizeString(body.contact_phone),
-      lga: normalizeString(body.lga),
+      lga,
       address: normalizeString(body.address),
-      business_type: normalizeString(body.business_type),
+      business_type: businessType,
       nin: kycPayload.NIN,
       bvn: kycPayload.BVN,
       cac_number: kycPayload.CAC,
