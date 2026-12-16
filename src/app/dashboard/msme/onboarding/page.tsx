@@ -5,6 +5,7 @@ import { ensureWorkflowRecords } from "@/lib/data/msme-workflow";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createLcdboEnrolment } from "@/lib/data/lcdbo-enrolment";
+import { BUSINESS_SECTORS, BUSINESS_TYPES, NIGERIAN_STATES, STATE_LGAS } from "@/lib/data/registration-options";
 
 const ONBOARDING_SAVE_ERROR = "Unable to save profile details. Please refresh and try again.";
 const MSME_EDITABLE_SELECT = "id,msme_id,business_name,owner_name,state,sector,contact_email,contact_phone,lga,address,business_type,nin,bvn,cac_number,tin,passport_photo_url,passport_photo_path,association_id,created_by,source_association_member_id,verification_status,review_status,registration_context";
@@ -88,6 +89,25 @@ async function saveOnboarding(formData: FormData) {
   const fieldValue = (name: string, fallback: string | null = null) => (
     formData.has(name) ? String(formData.get(name) ?? "") : fallback ?? ""
   );
+  const submittedState = formData.has("state") ? fieldValue("state").trim() : null;
+  const submittedLga = formData.has("lga") ? fieldValue("lga").trim() : null;
+  const submittedSector = formData.has("sector") ? fieldValue("sector").trim() : null;
+  const submittedBusinessType = formData.has("business_type") ? fieldValue("business_type").trim() : null;
+
+  const invalidControlledOption = (
+    submittedState !== null && !NIGERIAN_STATES.includes(submittedState)
+  ) || (
+    submittedLga !== null && submittedState !== null && !(STATE_LGAS[submittedState] ?? []).includes(submittedLga)
+  ) || (
+    submittedSector !== null && !BUSINESS_SECTORS.includes(submittedSector)
+  ) || (
+    submittedBusinessType !== null && !BUSINESS_TYPES.includes(submittedBusinessType)
+  );
+
+  if (invalidControlledOption) {
+    redirect(`/dashboard/msme/onboarding?error=${encodeURIComponent("Select valid options from the available dropdowns.")}`);
+  }
+
   const state = fieldValue("state", existing?.state ?? "Lagos");
   const businessName = fieldValue("business_name", existing?.business_name ?? "Untitled MSME");
   const ownerName = fieldValue("owner_name", existing?.owner_name ?? fullName ?? "Unknown Owner");
