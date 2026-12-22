@@ -37,7 +37,10 @@ export function ShareReceiptButton({ receiptId, receiptNumber, businessName }: S
         cache: "no-store",
       });
 
-      if (!response.ok) throw new Error("Unable to prepare receipt.");
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!response.ok || !contentType.includes("application/pdf")) {
+        throw new Error("Unable to prepare receipt.");
+      }
       const blob = await response.blob();
       const file = new File([blob], receiptFilename(receiptNumber), { type: "application/pdf" });
       const shareData = {
@@ -79,7 +82,7 @@ export function ShareReceiptButton({ receiptId, receiptNumber, businessName }: S
         {label}
       </button>
       <p aria-live="polite" className="max-w-64 text-xs text-slate-500">
-        {status === "shared" && "Receipt shared successfully."}
+        {status === "shared" && "Receipt handed to your selected sharing app."}
         {status === "downloaded" && "PDF downloaded. Attach it in WhatsApp to share it."}
         {status === "error" && "The receipt could not be prepared. Please try again."}
         {status === "idle" && "On mobile, choose WhatsApp from the sharing menu."}
