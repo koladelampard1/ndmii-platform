@@ -33,8 +33,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ rec
     const businessName = String(workspace.msme.business_name || workspace.provider.display_name || "DBIN Business").trim();
     const pdfBytes = await receiptPdf(receipt, businessName);
     const filename = `${filenamePart(receipt.receipt_number, "receipt")}.pdf`;
+    const pdfBody = Uint8Array.from(pdfBytes).buffer;
 
-    return new NextResponse(pdfBytes, {
+    return new NextResponse(pdfBody, {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
