@@ -65,7 +65,9 @@ const audiences: Array<{ title: string; copy: string; href: string; icon: Lucide
   { title: "Government & programmes", copy: "Coordinate enterprise journeys across teams and places.", href: "/for-government", icon: Building2 },
 ];
 
-function Header() {
+type NavigationProps = { dashboard?: string | null };
+
+function Header({ dashboard }: NavigationProps) {
   return <header className="sticky top-0 z-50 border-b border-white/10 bg-[#082820] text-white shadow-[0_8px_32px_rgba(0,0,0,0.12)]">
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-bold focus:text-[#082820]">Skip to content</a>
     <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 xl:px-12">
@@ -83,15 +85,15 @@ function Header() {
         </div>)}
       </nav>
       <div className="hidden items-center gap-3 xl:flex">
-        <Link href="/login" className="rounded-lg px-3 py-3 text-sm font-semibold text-white/85 hover:text-white">Sign in</Link>
-        <Link href="/register" className="rounded-lg bg-[#b6ecaa] px-5 py-3 text-sm font-bold text-[#0b2b21] transition hover:bg-[#d6f7c9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Create business identity</Link>
+        {!dashboard && (<Link href="/login" className="rounded-lg px-3 py-3 text-sm font-semibold text-white/85 hover:text-white">Sign in</Link>)}
+        <Link href={dashboard ?? "/register"} className="rounded-lg bg-[#b6ecaa] px-5 py-3 text-sm font-bold text-[#0b2b21] transition hover:bg-[#d6f7c9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">{dashboard ? "Go to dashboard" : "Create business identity"}</Link>
       </div>
       <details className="group relative xl:hidden">
         <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg border border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b6ecaa] [&::-webkit-details-marker]:hidden"><span className="sr-only">Open navigation</span><Menu className="h-5 w-5" aria-hidden="true" /></summary>
         <div className="absolute right-0 top-14 max-h-[calc(100svh-6rem)] w-[min(90vw,23rem)] overflow-y-auto rounded-xl border border-white/15 bg-[#0c3429] p-5 shadow-2xl">
           <nav aria-label="Mobile navigation" className="grid gap-5">
             {nav.map(group => <div key={group.title}><h2 className="text-xs font-bold uppercase tracking-[0.15em] text-[#b6ecaa]">{group.title}</h2><div className="mt-2 grid gap-1">{group.links.map(link => <Link key={link.href} href={link.href} className="rounded-lg px-2 py-2 text-sm font-medium text-white/90 hover:bg-white/10">{link.text}</Link>)}</div></div>)}
-            <div className="grid gap-2 border-t border-white/15 pt-4"><Link href="/login" className="rounded-lg border border-white/25 px-4 py-3 text-center text-sm font-semibold">Sign in</Link><Link href="/register" className="rounded-lg bg-[#b6ecaa] px-4 py-3 text-center text-sm font-bold text-[#0b2b21]">Create business identity</Link></div>
+            <div className="grid gap-2 border-t border-white/15 pt-4">{!dashboard && (<Link href="/login" className="rounded-lg border border-white/25 px-4 py-3 text-center text-sm font-semibold">Sign in</Link>)}<Link href={dashboard ?? "/register"} className="rounded-lg bg-[#b6ecaa] px-4 py-3 text-center text-sm font-bold text-[#0b2b21]">{dashboard ? "Go to dashboard" : "Create business identity"}</Link></div>
           </nav>
         </div>
       </details>
@@ -107,7 +109,7 @@ function Intro({ eyebrow, title, copy, light = false }: { eyebrow: string; title
   </div>;
 }
 
-function Hero() {
+function Hero({ dashboard }: NavigationProps) {
   return <section className="relative overflow-hidden bg-[#082820] text-white">
     <div className="pointer-events-none absolute inset-0 opacity-50 [background:radial-gradient(circle_at_12%_12%,#1b5943_0,transparent_38%),radial-gradient(circle_at_95%_88%,#164835_0,transparent_35%)]" aria-hidden="true" />
     <div className="relative mx-auto grid max-w-[1440px] lg:min-h-[690px] lg:grid-cols-[1.04fr_0.96fr]">
@@ -116,7 +118,7 @@ function Hero() {
         <h1 className="mt-8 max-w-[760px] text-[clamp(3.5rem,6.1vw,6.5rem)] font-semibold leading-[0.99] tracking-[-0.07em]">One business identity.<br /><span className="text-[#b6ecaa]">More ways to grow.</span></h1>
         <p className="mt-8 max-w-xl text-lg leading-8 text-[#d4e3da] sm:text-xl">DBIN connects verified business profiles, operating records, development support and opportunity pathways in one reusable enterprise record.</p>
         <div className="mt-9 flex flex-wrap gap-3">
-          <Link href="/register" className="inline-flex min-h-[52px] items-center gap-2 rounded-lg bg-[#b6ecaa] px-6 py-3.5 text-sm font-bold text-[#0b2b21] transition hover:bg-[#d6f7c9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Create a business identity <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+          <Link href={dashboard ?? "/register"} className="inline-flex min-h-[52px] items-center gap-2 rounded-lg bg-[#b6ecaa] px-6 py-3.5 text-sm font-bold text-[#0b2b21] transition hover:bg-[#d6f7c9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">{dashboard ? "Go to dashboard" : "Create a business identity"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
           <Link href="/partners" className="inline-flex min-h-[52px] items-center gap-2 rounded-lg border border-white/35 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Deploy DBIN for your institution <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
         </div>
         <div className="mt-12 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-white/15 pt-6 text-sm font-medium text-[#c6d9ce]">
@@ -253,10 +255,10 @@ function Marketplace() {
   </section>;
 }
 
-function FinalCTA() {
+function FinalCTA({ dashboard }: NavigationProps) {
   return <section className="relative overflow-hidden bg-[#082820] px-5 py-20 text-white sm:px-8 lg:px-12 lg:py-24">
     <div className="pointer-events-none absolute -right-20 -top-36 h-[34rem] w-[34rem] rounded-full border-[6rem] border-[#b6ecaa]/10" aria-hidden="true" />
-    <div className="relative mx-auto flex max-w-[1320px] flex-col items-start justify-between gap-9 lg:flex-row lg:items-end"><div className="max-w-3xl"><p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#b6ecaa]">Your next step</p><h2 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-[-0.05em] sm:text-5xl">Put a trusted business record to work.</h2><p className="mt-5 text-lg leading-8 text-white/70">Start with your business, verify a public record or explore a DBIN workspace for your organisation.</p></div><div className="flex w-full flex-wrap gap-3 lg:w-auto lg:justify-end"><Link href="/register" className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#b6ecaa] px-5 py-3 text-sm font-bold text-[#0b2b21]">Register a business</Link><Link href="/verify" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/35 px-5 py-3 text-sm font-bold">Verify a business</Link><Link href="/partners" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/35 px-5 py-3 text-sm font-bold">Partner with DBIN</Link></div></div>
+    <div className="relative mx-auto flex max-w-[1320px] flex-col items-start justify-between gap-9 lg:flex-row lg:items-end"><div className="max-w-3xl"><p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#b6ecaa]">Your next step</p><h2 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-[-0.05em] sm:text-5xl">Put a trusted business record to work.</h2><p className="mt-5 text-lg leading-8 text-white/70">Start with your business, verify a public record or explore a DBIN workspace for your organisation.</p></div><div className="flex w-full flex-wrap gap-3 lg:w-auto lg:justify-end"><Link href={dashboard ?? "/register"} className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#b6ecaa] px-5 py-3 text-sm font-bold text-[#0b2b21]">{dashboard ? "Go to dashboard" : "Register a business"}</Link><Link href="/verify" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/35 px-5 py-3 text-sm font-bold">Verify a business</Link><Link href="/partners" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/35 px-5 py-3 text-sm font-bold">Partner with DBIN</Link></div></div>
   </section>;
 }
 
@@ -275,6 +277,6 @@ function Footer() {
   </footer>;
 }
 
-export function DbinHomepage() {
-  return <><Header /><main id="main-content"><Hero /><Journey /><BusinessSection /><InstitutionSection /><AudienceSection /><ProgrammesAndTrust /><Marketplace /><FinalCTA /></main><Footer /></>;
+export function DbinHomepage({ dashboard }: NavigationProps) {
+  return <><Header dashboard={dashboard} /><main id="main-content"><Hero dashboard={dashboard} /><Journey /><BusinessSection /><InstitutionSection /><AudienceSection /><ProgrammesAndTrust /><Marketplace /><FinalCTA dashboard={dashboard} /></main><Footer /></>;
 }

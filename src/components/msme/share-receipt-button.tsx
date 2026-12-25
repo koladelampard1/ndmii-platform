@@ -28,7 +28,9 @@ function downloadFile(file: File) {
 export function ShareReceiptButton({ receiptId, receiptNumber, businessName }: ShareReceiptButtonProps) {
   const [status, setStatus] = useState<"idle" | "preparing" | "shared" | "downloaded" | "error">("idle");
 
-  const shareReceipt = async () => {
+  const shareReceipt = async (downloadOnly = false) => {
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     setStatus("preparing");
 
     try {
@@ -49,20 +51,23 @@ export function ShareReceiptButton({ receiptId, receiptNumber, businessName }: S
         text: `Payment receipt ${receiptNumber} from ${businessName}.`,
       };
 
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share(shareData);
-        setStatus("shared");
-        return;
+      if (!downloadOnly && mobile && navigator.share && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share(shareData);
+          setStatus("shared");
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            setStatus("idle");
+            return;
+          }
+          // A browser may reject sharing after the PDF fetch consumes user activation.
+        }
       }
 
       downloadFile(file);
       setStatus("downloaded");
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
-        setStatus("idle");
-        return;
-      }
-
       console.error("[receipt-share][failed]", error);
       setStatus("error");
     }
@@ -75,17 +80,21 @@ export function ShareReceiptButton({ receiptId, receiptNumber, businessName }: S
       <button
         type="button"
         data-whatsapp-share
-        onClick={shareReceipt}
+        onClick={() => shareReceipt()}
         disabled={status === "preparing"}
         className="rounded-lg bg-[#25D366] px-4 py-2 text-sm font-semibold text-emerald-950 hover:bg-[#20bd5a] disabled:cursor-wait disabled:opacity-60"
       >
         {label}
       </button>
+      <button type="button" className="py-2 text-sm font-semibold text-emerald-800 underline"
+        disabled={status === "preparing"} onClick={() => shareReceipt(true)}>
+        Download receipt PDF
+      </button>
       <p aria-live="polite" className="max-w-64 text-xs text-slate-500">
-        {status === "shared" && "Receipt handed to your selected sharing app."}
-        {status === "downloaded" && "PDF downloaded. Attach it in WhatsApp to share it."}
+        {status === "shared" && "Check your selected app to finish sending."}
+        {status === "downloaded" && <>Download started. Attach the PDF in WhatsApp or <a href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer" className="font-bold underline">open WhatsApp Web</a>.</>}
         {status === "error" && "The receipt could not be prepared. Please try again."}
-        {status === "idle" && "On mobile, choose WhatsApp from the sharing menu."}
+        {status === "idle" && "On mobile, choose WhatsApp. On desktop, download the PDF and attach it in WhatsApp Web."}
       </p>
     </div>
   );

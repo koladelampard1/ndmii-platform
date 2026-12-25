@@ -67,6 +67,7 @@ export default async function MsmePage() {
     { data: quoteActivity },
     { data: reviewActivity },
     { data: invoiceActivity },
+    { data: receiptActivity },
     { data: complianceProfile },
     { data: complianceItems },
     quoteCount,
@@ -85,6 +86,7 @@ export default async function MsmePage() {
     supabase.from("provider_quotes").select("id,created_at").eq("provider_profile_id", workspace.provider.id).order("created_at", { ascending: false }).limit(1),
     supabase.from("reviews").select("id,created_at").eq("provider_id", workspace.provider.id).order("created_at", { ascending: false }).limit(1),
     supabase.from("invoices").select("id,created_at,status").eq("provider_profile_id", workspace.provider.id).order("created_at", { ascending: false }).limit(1),
+    supabase.from("business_receipts").select("id,created_at").eq("provider_profile_id", workspace.provider.id).eq("msme_id", workspace.msme.id).order("created_at", { ascending: false }).limit(1),
     supabase
       .from("msme_compliance_profiles")
       .select("compliance_score,approved_count,pending_count,under_review_count,expired_count,next_deadline_at,last_recalculated_at")
@@ -113,6 +115,7 @@ export default async function MsmePage() {
   const isVerified = verificationStatus.toLowerCase().includes("approved") || workspace.provider.is_verified === true;
 
   const quickActions = [
+    { href: "/dashboard/msme/receipts", label: "View Receipts", icon: Receipt },
     { href: "/dashboard/msme/profile", label: "Edit Business Profile", icon: NotebookPen },
     { href: "/dashboard/msme/services", label: "Add Services", icon: Wrench },
     { href: "/dashboard/msme/portfolio", label: "Upload Portfolio", icon: ImageIcon },
@@ -123,6 +126,15 @@ export default async function MsmePage() {
   ];
 
   const activity: ActivityItem[] = [
+    receiptActivity?.[0]
+      ? {
+          id: `receipt-${receiptActivity[0].id}`,
+          label: "A receipt was created",
+          timestamp: receiptActivity[0].created_at,
+          href: `/dashboard/msme/receipts/${receiptActivity[0].id}`,
+          icon: Receipt,
+        }
+      : null,
     quoteActivity?.[0]
       ? {
           id: `quote-${quoteActivity[0].id}`,
@@ -150,7 +162,7 @@ export default async function MsmePage() {
           icon: Receipt,
         }
       : null,
-  ].filter((item): item is ActivityItem => Boolean(item));
+  ].filter((item): item is ActivityItem => Boolean(item)).sort((a, b) => (b.timestamp ?? "").localeCompare(a.timestamp ?? ""));
 
   const associationName = (associationMembership?.associations as { name?: string } | null)?.name ?? null;
   const hasPublicProfile = Boolean(workspace.provider.public_slug);
@@ -409,7 +421,7 @@ export default async function MsmePage() {
                       );
                     })
                   ) : (
-                    <p className="py-4 text-sm text-slate-500">No recent activity yet. New quotes, reviews, and invoices will appear here.</p>
+                    <p className="py-4 text-sm text-slate-500">No recent activity yet. New quotes, reviews, invoices and receipts will appear here.</p>
                   )}
                 </div>
               </article>
