@@ -1,3 +1,4 @@
+import { signedInDashboard } from "@/lib/auth/signed-in-dashboard";
 import type { Metadata } from "next";
 import { DbinHomepage } from "@/components/public/dbin-homepage";
 
@@ -12,7 +13,8 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description },
 };
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const dashboard = await signedInDashboard();
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -25,7 +27,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#f5f4eb] text-[#17382e]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-      <DbinHomepage />
+      <DbinHomepage dashboard={dashboard} />
     </div>
   );
 }
